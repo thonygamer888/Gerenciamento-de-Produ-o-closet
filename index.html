@@ -1,0 +1,370 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciamento de Produção - Corte de Peças</title>
+    <!-- Tailwind CSS via CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2pdf.js via CDN -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js" integrity="sha512-GsLlZN/3F2ErC5ifS5QtgpiJtWd43JWSuIgh7mbzZ8zBps+dvLusV+eNQATqgA/HdeKFVgA5v3S/cIrLF7QnIg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        /* Efeito de vidro sutil */
+        .glass { 
+            background: rgba(255, 255, 255, 0.95); 
+            backdrop-filter: blur(10px); 
+        }
+        
+        /* Personalização da barra de rolagem */
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: #f1f5f9; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+    </style>
+</head>
+<body class="bg-slate-100 text-slate-800 antialiased min-h-screen">
+    <div class="max-w-5xl mx-auto p-4 sm:p-6 lg:p-8">
+        
+        <!-- Cabeçalho -->
+        <header class="mb-8 text-center sm:text-left flex flex-col sm:flex-row justify-between items-center gap-4">
+            <div>
+                <h1 class="text-3xl font-bold text-slate-900 tracking-tight">Gerenciamento de Produção closet</h1>
+                <p class="text-slate-500 mt-1">Registro e controle de corte de peças</p>
+            </div>
+            <div class="flex gap-3">
+                <button onclick="exportToPDF()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-2.5 rounded-lg font-medium shadow-sm transition-colors flex items-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                    Exportar Relatório PDF
+                </button>
+            </div>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            
+            <!-- Formulário de Registro -->
+            <div class="lg:col-span-1">
+                <div class="glass p-6 rounded-2xl shadow-sm border border-slate-200 sticky top-8">
+                    <h2 class="text-lg font-semibold mb-5 text-slate-800 border-b pb-3">Novo Registro</h2>
+                    <form id="registroForm" class="space-y-4">
+                        <div>
+                            <label for="codigoPeca" class="block text-sm font-medium text-slate-700 mb-1">Nome / Código da Peça</label>
+                            <input type="text" id="codigoPeca" required placeholder="Ex: Chapa Frontal A3" 
+                                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                        </div>
+                        
+                        <div>
+                            <label for="tipoCorte" class="block text-sm font-medium text-slate-700 mb-1">Tipo de Corte</label>
+                            <input type="text" id="tipoCorte" required placeholder="Ex: Laser, Plasma, Serra..." 
+                                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                        </div>
+
+                        <div>
+                            <label for="quantidade" class="block text-sm font-medium text-slate-700 mb-1">Quantidade</label>
+                            <input type="number" id="quantidade" required min="1" placeholder="Ex: 50" 
+                                class="w-full px-4 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition-all">
+                        </div>
+
+                        <div class="flex gap-2 mt-4">
+                            <button type="button" id="btnCancelarEdicao" class="hidden w-1/3 bg-slate-200 hover:bg-slate-300 text-slate-800 font-medium py-3 px-4 rounded-lg shadow-sm transition-colors" onclick="cancelarEdicao()">
+                                Cancelar
+                            </button>
+                            <button type="submit" id="btnSubmit" 
+                                class="flex-1 bg-slate-900 hover:bg-slate-800 text-white font-medium py-3 px-4 rounded-lg shadow transition-colors">
+                                Registrar Peça
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Tabela de Registros -->
+            <div class="lg:col-span-2">
+                <div class="glass rounded-2xl shadow-sm border border-slate-200 overflow-hidden" id="areaRelatorio">
+                    <div class="p-6 border-b border-slate-200 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 bg-white" id="cabecalhoRelatorio">
+                        <div>
+                            <h2 class="text-lg font-semibold text-slate-800">Histórico de Produção</h2>
+                            <p class="text-sm text-slate-500" id="dataExportacao"></p>
+                        </div>
+                        <button onclick="clearHistory()" class="text-sm text-red-600 hover:text-red-800 font-medium px-3 py-2 rounded-md hover:bg-red-50 transition-colors border border-transparent hover:border-red-100" data-html2canvas-ignore>
+                            Limpar Histórico
+                        </button>
+                    </div>
+                    
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left border-collapse">
+                            <thead>
+                                <tr class="bg-slate-50 text-slate-600 text-sm border-b border-slate-200">
+                                    <th class="py-3.5 px-6 font-semibold">Data / Hora</th>
+                                    <th class="py-3.5 px-6 font-semibold">Peça</th>
+                                    <th class="py-3.5 px-6 font-semibold">Tipo de Corte</th>
+                                    <th class="py-3.5 px-6 font-semibold text-right">Qtd</th>
+                                    <th class="py-3.5 px-6 font-semibold text-center w-24" data-html2canvas-ignore>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tabelaCorpo" class="divide-y divide-slate-100 bg-white">
+                                <!-- As linhas serão injetadas via JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                    
+                    <div id="emptyState" class="hidden p-12 text-center flex flex-col items-center justify-center bg-white">
+                        <div class="bg-slate-50 p-4 rounded-full mb-4">
+                            <svg class="w-10 h-10 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+                        </div>
+                        <p class="text-slate-600 font-medium">Nenhum registro encontrado.</p>
+                        <p class="text-sm text-slate-400 mt-1">Adicione peças usando o formulário ao lado para começar.</p>
+                    </div>
+                </div>
+            </div>
+            
+        </div>
+    </div>
+
+    <script>
+        // Lógica de Negócio e Interatividade
+        
+        // Chave para salvar no localStorage
+        const STORAGE_KEY = 'producao_pecas';
+
+        // Variável de estado global
+        let registros = [];
+        let idEmEdicao = null;
+
+        // Elementos do DOM
+        const form = document.getElementById('registroForm');
+        const tabelaCorpo = document.getElementById('tabelaCorpo');
+        const emptyState = document.getElementById('emptyState');
+        const dataExportacao = document.getElementById('dataExportacao');
+
+        // Inicialização
+        function init() {
+            carregarDados();
+            renderizarTabela();
+            atualizarDataExibicao();
+        }
+
+        // Carrega dados do LocalStorage
+        function carregarDados() {
+            const dadosSalvos = localStorage.getItem(STORAGE_KEY);
+            if (dadosSalvos) {
+                try {
+                    registros = JSON.parse(dadosSalvos);
+                } catch (e) {
+                    console.error("Erro ao ler localStorage", e);
+                    registros = [];
+                }
+            }
+        }
+
+        // Salva dados no LocalStorage
+        function salvarDados() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(registros));
+        }
+
+        // Salva (cria ou atualiza) um registro
+        form.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const codigoPeca = document.getElementById('codigoPeca').value.trim();
+            const tipoCorte = document.getElementById('tipoCorte').value.trim();
+            const quantidade = parseInt(document.getElementById('quantidade').value, 10);
+
+            if (!codigoPeca || !tipoCorte || isNaN(quantidade) || quantidade <= 0) {
+                alert("Por favor, preencha todos os campos corretamente.");
+                return;
+            }
+
+            if (idEmEdicao) {
+                // Atualiza o registro existente
+                const index = registros.findIndex(r => r.id === idEmEdicao);
+                if (index !== -1) {
+                    registros[index].codigoPeca = codigoPeca;
+                    registros[index].tipoCorte = tipoCorte;
+                    registros[index].quantidade = quantidade;
+                }
+                cancelarEdicao(); // Limpa e volta pro modo de criação
+            } else {
+                // Cria um novo registro
+                const novoRegistro = {
+                    id: Date.now().toString(), // ID único baseado no timestamp
+                    dataHora: new Date().toISOString(),
+                    codigoPeca,
+                    tipoCorte,
+                    quantidade
+                };
+                registros.unshift(novoRegistro); // Adiciona no início do array
+                form.reset();
+                document.getElementById('codigoPeca').focus();
+            }
+
+            salvarDados();
+            renderizarTabela();
+        });
+
+        // Prepara um registro para edição
+        function editarRegistro(id) {
+            const registro = registros.find(r => r.id === id);
+            if (!registro) return;
+
+            idEmEdicao = id;
+            document.getElementById('codigoPeca').value = registro.codigoPeca;
+            document.getElementById('tipoCorte').value = registro.tipoCorte;
+            document.getElementById('quantidade').value = registro.quantidade;
+
+            document.getElementById('btnSubmit').innerText = 'Atualizar Peça';
+            document.getElementById('btnCancelarEdicao').classList.remove('hidden');
+            
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+            document.getElementById('codigoPeca').focus();
+        }
+
+        // Cancela o modo de edição
+        function cancelarEdicao() {
+            idEmEdicao = null;
+            form.reset();
+            document.getElementById('btnSubmit').innerText = 'Registrar Peça';
+            document.getElementById('btnCancelarEdicao').classList.add('hidden');
+        }
+
+        // Exclui um registro específico
+        function deletarRegistro(id) {
+            if (confirm("Tem certeza que deseja excluir este registro?")) {
+                registros = registros.filter(r => r.id !== id);
+                salvarDados();
+                renderizarTabela();
+            }
+        }
+
+        // Limpa todo o histórico
+        function clearHistory() {
+            if (registros.length === 0) return;
+            
+            if (confirm("ATENÇÃO: Você está prestes a apagar todo o histórico de produção. Deseja continuar?")) {
+                registros = [];
+                salvarDados();
+                renderizarTabela();
+            }
+        }
+
+        // Formata data e hora para o padrão Brasileiro
+        function formatarDataHora(isoString) {
+            const data = new Date(isoString);
+            return data.toLocaleString('pt-BR', { 
+                day: '2-digit', 
+                month: '2-digit', 
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+        }
+
+        // Atualiza a tabela na tela
+        function renderizarTabela() {
+            tabelaCorpo.innerHTML = '';
+
+            if (registros.length === 0) {
+                emptyState.classList.remove('hidden');
+                tabelaCorpo.parentElement.classList.add('hidden'); // esconde a tag table
+            } else {
+                emptyState.classList.add('hidden');
+                tabelaCorpo.parentElement.classList.remove('hidden');
+
+                registros.forEach(registro => {
+                    const tr = document.createElement('tr');
+                    tr.className = "hover:bg-slate-50 transition-colors group";
+                    
+                    tr.innerHTML = `
+                        <td class="py-3 px-6 text-sm text-slate-500 whitespace-nowrap">
+                            ${formatarDataHora(registro.dataHora)}
+                        </td>
+                        <td class="py-3 px-6 text-sm font-medium text-slate-900">
+                            ${registro.codigoPeca}
+                        </td>
+                        <td class="py-3 px-6 text-sm text-slate-600">
+                            <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-indigo-50 text-indigo-700 border border-indigo-100">
+                                ${registro.tipoCorte}
+                            </span>
+                        </td>
+                        <td class="py-3 px-6 text-sm text-slate-900 text-right font-medium">
+                            ${registro.quantidade}
+                        </td>
+                        <td class="py-3 px-6 flex justify-center gap-2" data-html2canvas-ignore>
+                            <button onclick="editarRegistro('${registro.id}')" title="Editar"
+                                class="text-slate-400 hover:text-indigo-600 transition-colors p-1.5 rounded-md hover:bg-indigo-50">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
+                            </button>
+                            <button onclick="deletarRegistro('${registro.id}')" title="Excluir"
+                                class="text-slate-400 hover:text-red-500 transition-colors p-1.5 rounded-md hover:bg-red-50">
+                                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                            </button>
+                        </td>
+                    `;
+                    tabelaCorpo.appendChild(tr);
+                });
+            }
+        }
+
+        // Atualiza a data no cabeçalho do relatório (usado no PDF e tela)
+        function atualizarDataExibicao() {
+            const agora = new Date();
+            dataExportacao.innerText = 'Atualizado em: ' + agora.toLocaleDateString('pt-BR');
+        }
+
+        // Exportação para PDF usando html2pdf.js
+        function exportToPDF() {
+            if (registros.length === 0) {
+                alert("Não há dados para exportar. Adicione registros primeiro.");
+                return;
+            }
+
+            // Atualiza o texto de data antes de imprimir para constar no PDF
+            const agora = new Date();
+            dataExportacao.innerText = 'Relatório gerado em: ' + agora.toLocaleString('pt-BR');
+
+            // Seleciona a div que contém a tabela
+            const elemento = document.getElementById('areaRelatorio');
+
+            // Configurações do PDF
+            const opt = {
+                margin:       10,
+                filename:     `relatorio_producao_${agora.getTime()}.pdf`,
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2, useCORS: true },
+                jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+            };
+
+            // Efeito visual no botão durante a geração
+            const btn = document.querySelector('button[onclick="exportToPDF()"]');
+            const textoOriginal = btn.innerHTML;
+            btn.innerHTML = '<svg class="animate-spin -ml-1 mr-2 h-5 w-5 text-white inline" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Gerando PDF...';
+            btn.disabled = true;
+
+            // Gera e salva o PDF
+            html2pdf().set(opt).from(elemento).save().then(() => {
+                // Restaura o botão e a data após gerar
+                btn.innerHTML = textoOriginal;
+                btn.disabled = false;
+                atualizarDataExibicao();
+            });
+        }
+
+        // Executa a inicialização quando o DOM estiver pronto
+        document.addEventListener('DOMContentLoaded', init);
+
+    </script>
+</body>
+</html>
